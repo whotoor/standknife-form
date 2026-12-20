@@ -147,8 +147,15 @@ select option{color:var(--text);background:var(--panel2)}
 @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
 .bad input,.bad .dd-btn,.bad .nets{animation:shake .25s;box-shadow:inset 0 0 8px rgba(224,58,38,.25)}
 .dd-btn,.dd-list li,#cnt,.cd{font-variant-numeric:tabular-nums}
+html{background:var(--bg)}
+::-webkit-scrollbar{width:12px;height:12px}
+::-webkit-scrollbar-track{background:#0a0b0e;box-shadow:inset 1px 0 0 #1a1d24}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#ff5a3f,#e03a26 60%,#b72a1a);border:3px solid #0a0b0e;border-radius:8px;min-height:48px}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,#ff7a5f,#ff5a3f 60%,#e03a26)}
+::-webkit-scrollbar-corner{background:#0a0b0e}
+@supports not selector(::-webkit-scrollbar){html{scrollbar-width:thin;scrollbar-color:#e03a26 #0a0b0e}}
 .sheet::after{content:"";position:absolute;inset:-1px;border-radius:4px;padding:1px;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(280px circle at var(--x,50%) var(--y,0),rgba(255,110,85,.95),rgba(223,227,232,.4) 45%,transparent 72%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
-.sheet:hover::after{opacity:1}
+.sheet.lit::after{opacity:1}
 .ok{position:absolute;top:50%;margin-top:-9px;color:#7ee0b4;opacity:0;transform:scale(.5);transition:opacity .2s,transform .25s cubic-bezier(.2,1.4,.4,1);pointer-events:none;display:block;line-height:0}
 .ok.show{opacity:1;transform:none}
 .field>label{transition:color .2s,transform .2s}
@@ -307,7 +314,7 @@ select option{color:var(--text);background:var(--panel2)}
     <span class="m">&copy; 2026 STANDKNIFE REWORK</span>
     <a href="https://t.me/standknife" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>Официальный Telegram-канал</a>
     <span class="priv"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Данные из заявки видит только команда проекта, они используются только для связи с вами.</span>
-    <p class="legal">StandKnife · Независимый приватный сервер<br>Разработчик Standoff 2 · <a href="https://play.google.com/store/apps/details?id=com.axlebolt.standoff2" target="_blank" rel="noopener noreferrer">AXLEBOLT</a></p>
+    <p class="legal">StandKnife · Независимый приватный сервер<br>Разработчик Standoff 2 · <a href="https://play.google.com/store/apps/details?id=com.axlebolt.standoff2" target="_blank" rel="noopener noreferrer">AXLEBOLT</a><br><span class="m">designed by <a href="https://t.me/whotooryansky" target="_blank" rel="noopener noreferrer">whotoor</a></span></p>
   </div>
 </footer>
 
@@ -594,11 +601,51 @@ function updateOk() {
   const v = { tg: /^@?[A-Za-z0-9_]{5,32}$/.test(val('tg')), link: !!parseLink(), subs: /^\d{1,9}$/.test(val('subs')), metric: /^\d{1,9}$/.test(val('metric')), since: val('since').length >= 2 && !spam(val('since')) };
   for (const k in okEls) okEls[k].classList.toggle('show', v[k]);
 }
-// блик границы за курсором
-card.addEventListener('pointermove', e => {
-  const r = card.getBoundingClientRect();
-  card.style.setProperty('--x', (e.clientX - r.left) + 'px'); card.style.setProperty('--y', (e.clientY - r.top) + 'px');
-});
+// Блик границы: всегда плавно следует за курсором, в том числе во время скролла
+const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let px = 0, py = 0, gx = 0, gy = 0, seen = false, inWin = false;
+addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; px = e.clientX; py = e.clientY; inWin = true; }, { passive: true });
+document.documentElement.addEventListener('mouseleave', () => { inWin = false; });
+(function glowLoop() {
+  if (inWin) {
+    const r = card.getBoundingClientRect(), tx = px - r.left, ty = py - r.top;
+    if (!seen) { gx = tx; gy = ty; seen = true; }
+    const k = REDUCE ? 1 : 0.16;
+    gx += (tx - gx) * k; gy += (ty - gy) * k;
+    card.style.setProperty('--x', gx.toFixed(1) + 'px'); card.style.setProperty('--y', gy.toFixed(1) + 'px');
+    card.classList.toggle('lit', px > r.left - 40 && px < r.right + 40 && py > r.top - 40 && py < r.bottom + 40);
+  } else card.classList.remove('lit');
+  requestAnimationFrame(glowLoop);
+})();
+
+// Плавный скролл колесом мыши
+(function smoothWheel() {
+  if (REDUCE) return;
+  const de = document.scrollingElement || document.documentElement;
+  let target = 0, cur = 0, busy = false;
+  const max = () => de.scrollHeight - innerHeight;
+  function step() {
+    cur += (target - cur) * 0.12;
+    if (Math.abs(target - cur) < 0.5) { cur = target; busy = false; }
+    scrollTo(0, cur);
+    if (busy) requestAnimationFrame(step);
+  }
+  addEventListener('wheel', e => {
+    if (e.ctrlKey || e.defaultPrevented) return;
+    if (!busy && e.deltaMode === 0 && Math.abs(e.deltaY) < 40) return; // тачпад: у него своя инерция
+    for (let el = e.target; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      if (el.scrollHeight > el.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) {
+        const up = e.deltaY < 0;
+        if ((up && el.scrollTop > 0) || (!up && el.scrollTop + el.clientHeight < el.scrollHeight - 1)) return;
+      }
+    }
+    e.preventDefault();
+    const d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * innerHeight : e.deltaY;
+    if (!busy) { cur = de.scrollTop; target = cur; busy = true; requestAnimationFrame(step); }
+    target = Math.max(0, Math.min(max(), target + d));
+  }, { passive: false });
+  addEventListener('scroll', () => { if (!busy) cur = target = de.scrollTop; }, { passive: true });
+})();
 
 if (cdLeft() === 0) restoreDraft();
 progress();
